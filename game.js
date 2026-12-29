@@ -503,7 +503,7 @@ function panel(i){
  let p=document.createElement('div');p.className='panel';p.style.setProperty('--team',i?'#ff9868':'#65ffe9');
  p.innerHTML='<div class="veil"></div><div class="name"></div><div class="progress"><span></span><span></span></div><div class="warning"></div><div class="call"></div><div class="guard"><small></small><b></b><i></i></div><div class="speed"><b></b><small>MPH</small></div><div class="hint"></div><canvas class="route" width="180" height="260"></canvas>';
  $('hud').append(p);let q=s=>p.querySelector('.'+s);
- q('hint').textContent=mode==='net'?'← →  STEER    ↑  TUCK    SPACE  SLIDE    F  GUARD   G  KICK':i?'← →  STEER    ↑  TUCK    ↓  SLIDE    /  GUARD   .  KICK':'A D  STEER    W  TUCK    S  SLIDE    F  GUARD    G  KICK';
+ q('hint').textContent=mode!=='local'?'← →  STEER    ↑  TUCK    SPACE  SLIDE    F  GUARD   G  KICK':i?'← →  STEER    ↑  TUCK    ↓  SLIDE    /  GUARD   .  KICK':'A D  STEER    W  TUCK    S  SLIDE    F  GUARD    G  KICK';
  return {speed:q('speed b'),name:q('name'),kick:q('guard small'),guard:q('guard b'),bar:q('guard i'),warning:q('warning'),call:q('call'),track:q('progress').children,veil:q('veil'),map:q('route').getContext('2d')}
 }
 function info(ui,p){
@@ -542,8 +542,8 @@ function inactive(){return !playing||paused||g.win>=0}
 function hud(){
  $('title').hidden=mode!=='menu'||!$('dialog').hidden;
  $('tools').hidden=$('hud').hidden=hiddenHud||inactive();
- $('pad').hidden=mode!=='net'||inactive();
- document.body.classList.toggle('net',mode==='net');
+ $('pad').hidden=mode==='local'||inactive();
+ document.body.classList.toggle('net',mode==='net'||mode==='solo');
  if(inactive())$('go').textContent=''
 }
 function menu(){
@@ -555,6 +555,33 @@ function setup(){
  audio();held.clear();edge=[0,0];touch=0;mask=[0,0];playing=true;paused=want=hiddenHud=false;acc=0;last=performance.now();
  $('hud').replaceChildren();panels=mode==='local'?[panel(0),panel(1)]:[panel(me)];$('dialog').hidden=true;hud()
 }
+let brain;
+function solo(){
+ mode='solo';me=0;g=Coast.init(level);brain={next:0,keys:0,lane:1};setup()
+}
+$('solo').onclick=solo;
+function botKeys(g){
+ const lv=g.level,p=g.p[1],q=g.p[0],b=brain;
+ if(g.t<b.next)return b.keys&15;
+ b.next=g.t+[.29,.16,.085][lv];
+ let danger=null,soon=1.55;
+ for(const h of Coast.hazards){
+  if(!Coast.enabled(h,lv))continue;
+  const t=(Coast.at(h,g.t)-p.s)/(p.v/Coast.road(p.s)+(h.type==='car'?12:0));
+  if(t>0&&t<soon){danger=h;soon=t}
+ }
+ let aim=Math.abs(q.s-p.s)<12?q.u*.72:Math.sin(p.s*.018)*1.25;
+ if(danger&&soon<[.66,.93,1.13][lv]){
+  if(b.h!==danger){b.h=danger;b.lane=danger.u>1?-1:danger.u< -1?1:p.u<danger.u?-1:1}
+  aim=Coast.cap(danger.u+b.lane*(danger.w+.53),-3.72,3.72)
+ }
+ const turn=Coast.turn(p.s+4),e=aim-p.u-p.du*.24+turn*p.v*p.v*[.03,.062,.083][lv];
+ const slide=Math.abs(turn)*p.v*p.v>26&&turn*p.u<-.048;
+ let k=(e>.54?2:e<-.54?1:0)|(slide?8:Math.sin(g.t*1.44)<[.06,.52,1][lv]?4:0);
+ if(!p.cool&&danger&&soon<.32&&Math.abs(danger.u-p.u-p.du*soon)<danger.w+.14)k|=16;
+ else if(!p.kcd&&g.t>[3,1.9,.8][lv]&&Math.abs(p.s-q.s)<2.18&&Math.abs(p.u-q.u)<2.49&&(!q.guard||!lv))k|=32;
+ return b.keys=k
+}
 function local(){me=0;mode='local';g=Coast.init(level);setup()}
 $('local').onclick=local;
 $('help').onclick=()=>{
@@ -563,8 +590,8 @@ $('help').onclick=()=>{
 function results(){
  let title=g.win===2?'PHOTO TIE':label(g.win)+' WINS';
  const stats=g.p.map(p=>label(p.i)+' • '+p.kicks+' kicks, '+p.pass+' passes, '+p.blocks+' blocks').join('    /    ');
- if(peer&&g.win!==2)title=g.win===me?'YOU WIN':'RIVAL WINS';
- dialog('Finish  /  '+g.t.toFixed(2)+' s',title,stats,[[want?'Waiting for rival':'Rematch',()=>{if(mode==='local')local();else vote()}],['Exit',menu]]);hud()
+ if((peer||mode==='solo')&&g.win!==2)title=g.win===me?'YOU WIN':mode==='solo'?'BOT WINS':'RIVAL WINS';
+ dialog('Finish  /  '+g.t.toFixed(2)+' s',title,stats,[[want?'Waiting for rival':'Rematch',()=>{if(mode==='local')local();else if(mode==='solo')solo();else vote()}],['Exit',menu]]);hud()
 }
 function pauseUI(f){
  paused=f;held.clear();touch=0;inputs();if(f)dialog('Cape Relay','PAUSED','Both riders are stopped. Resume when you’re ready.',[['Resume',pause],['Exit race',menu]]);
@@ -599,8 +626,8 @@ function inputs(){
  const bits=map=>map.reduce((v,[s,k])=>held.has(s)?v|k:v,0);
  let a=bits([['KeyA',1],['KeyD',2],['KeyW',4],['KeyS',8],['KeyF',16],['ShiftLeft',16],['KeyG',32]]),
  b=bits([['ArrowLeft',1],['ArrowRight',2],['ArrowUp',4],['ArrowDown',8],['Space',8],['Slash',16],['ShiftRight',16],['Enter',16],['Period',32],['Numpad0',32]]);
- if(mode==='local'||(peer&&!me)){edge[0]|=(a&~mask[0])&48;if(peer)edge[0]|=(b&~mask[0])&48;else edge[1]|=(b&~mask[1])&48}
- mask=mode==='net'?[a|b|touch,0]:[a,b];send()
+ if(mode==='solo')edge[0]|=((a|b|touch)&~mask[0])&48;else if(mode==='local'||(peer&&!me)){edge[0]|=(a&~mask[0])&48;if(peer)edge[0]|=(b&~mask[0])&48;else edge[1]|=(b&~mask[1])&48}
+ mask=mode!=='local'?[a|b|touch,0]:[a,b];send()
 }
 setInterval(send,330);
 window.addEventListener('pagehide',()=>{teardown();if(id)post('leave').catch(()=>{})});
@@ -614,7 +641,7 @@ addEventListener('keydown',e=>{
  e.preventDefault();held.add(e.code);inputs()
 });
 addEventListener('keyup',e=>{held.delete(e.code);inputs()});
-addEventListener('blur',()=>{held.clear();touch=0;inputs();if(mode==='local'&&!inactive())pause()});
+addEventListener('blur',()=>{held.clear();touch=0;inputs();if((mode==='local'||mode==='solo')&&!inactive())pause()});
 for(let b of document.querySelectorAll('[data-bit]')){
  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);b.classList.add('active');touch|=Number(b.dataset.bit);inputs()};
  b.onlostpointercapture=()=>{b.classList.remove('active');touch&=~Number(b.dataset.bit);inputs()}
@@ -736,8 +763,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&peer&&!ina
 let prev=4,crash=0;
 function frame(now){
  let dt=min(.1,max(0,(now-last)/1000));last=now;clock+=dt;
- if((mode==='local'||peer&&!me)&&!inactive()){
-  acc+=dt;while(acc>=Coast.step){Coast.tick(g,[mask[0]|edge[0],peer?remoteMask|remoteEdge:mask[1]|edge[1]]);edge=[0,0];remoteEdge=0;acc-=Coast.step}
+ if((mode==='local'||mode==='solo'||peer&&!me)&&!inactive()){
+  acc+=dt;while(acc>=Coast.step){Coast.tick(g,[mask[0]|edge[0],mode==='solo'?botKeys(g):peer?remoteMask|remoteEdge:mask[1]|edge[1]]);edge=[0,0];remoteEdge=0;acc-=Coast.step}
   if(peer&&(now>=nextFrame||g.win>=0)){syncRoom();nextFrame=now+32}
   if(g.win>=0)results()
  }
@@ -768,7 +795,7 @@ function frame(now){
   viewState=drawn
  }
  riders.forEach((fn,i)=>fn(drawn[i]));
- let count=preview||mode==='net'?1:2;
+ let count=preview||mode!=='local'?1:2;
  for(let i=0;i<count;i++){
   let p=drawn[preview?0:mode==='local'?i:me];
   view(p,i,innerWidth/count,innerHeight,preview);
