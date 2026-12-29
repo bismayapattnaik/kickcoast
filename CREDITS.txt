@@ -7,3 +7,5 @@ https://polyhaven.com/a/aerial_rocks_02
 The course, riders, controls, combat system and race simulation were built for this project with AI assistance.
 Panorama — Kiara 7 Late Afternoon, Poly Haven, CC0.
 https://polyhaven.com/a/kiara_7_late-afternoon
+
+Online room connections — PeerJS 1.5.5. Copyright 2015 Michelle Bu and Eric Zhang. See PEERJS-LICENSE.txt for MIT terms.

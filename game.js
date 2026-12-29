@@ -42,11 +42,16 @@ const ocean=new T.Mesh(new T.PlaneGeometry(8000,8000),new T.ShaderMaterial({
  float hash(vec2 p){return fract(sin(dot(p,vec2(23.72,55.31)))*4398.13);}
  void main(){
  vec3 dir=normalize(wp-cameraPosition);vec2 q=wp.xz;float s=hash(floor(q*vec2(.17,.77)+time*.35));
- float t=sin(q.y*2.5+sin(q.x*.33)+time)*.06;
+ float t=sin(q.y*2.5+sin(q.x*.33)+time)*.043+sin(.43*q.y+.54*abs(sin(.22*q.x))+time*.82)*.04;
+ float waves=cos(q.x*.065+q.y*.2+.33*sin(q.y*.31)+time*.4);
  float shine=pow(max(0.,dot(normalize(dir.xz),normalize(vec2(.5,-1.)))),34.);
  vec3 c=mix(vec3(.07,.28,.36),vec3(.23,.56,.71),.28+s*.22+t);
  c=mix(c,vec3(.84,.79,.7),exp(-abs(dir.y)*11.));
- c+=vec3(1.,.52,.17)*shine*(.3+step(.85,s+t)*.78);gl_FragColor=vec4(mix(c,vec3(.42,.51,.63),smoothstep(650.,3100.,length(q-cameraPosition.xz))*.66),1.);
+ c+=vec3(.024,.035,.04)*waves;
+ c+=vec3(1.,.52,.17)*shine*(.24+step(.87,s+t)*.84);
+ float dist=length(q-cameraPosition.xz);
+ c=mix(c,vec3(.23,.38,.48),smoothstep(470.,2360.,dist)*.76);
+ gl_FragColor=vec4(c,1.);
  }`
 }));ocean.rotation.x=-PI/2;ocean.position.y=-198;scene.add(ocean);
 
@@ -60,6 +65,20 @@ function scanned(name,repeat,shade){
 }
 const roadmat=scanned('asphalt_02',2,0xaaa8a5),cliffMat=scanned('rock_face_03',1,0xffd5ae),grit=scanned('aerial_rocks_02',1,0xffdcaa);
 roadmat.shininess=15;roadmat.specular.setHex(0x72706a);
+// Layer the headlands between the moving camera and the distant photograph.
+for(let j=0;j<3;j++){
+ let geo=new T.PlaneGeometry(3100,160,660,15),p=geo.attributes.position;
+ for(let i=0;i<p.count;i++){
+  let z=p.getX(i),k=(p.getY(i)+80)/160,u=z+j*853;
+  let r=62+26*sin(u*.012)+9*cos(u*.038)+3*cos(u*.077)+1.9*sin(u*.134)+1.6*sin(u*.5);
+  p.setXYZ(i,z,-214+k*(r*(.45+j*.29)), -840-j*300+55*sin(.017*u)+k*144+8*sin(.1*u+k)+4*cos(u*.3+5*k))
+ }
+ geo.computeVertexNormals();
+ const terrain=geo.attributes.uv;for(let k=0;k<terrain.count;k++)terrain.setXY(k,terrain.getX(k)*42,terrain.getY(k)*2.6);
+ let ridge=new T.Mesh(geo,new T.MeshLambertMaterial({map:cliffMat.map,color:0x6c7371,emissive:[0x393c42,0x454851,0x505762][j],fog:false,side:T.DoubleSide}));
+ ridge.rotation.y=-PI/2;ridge.position.z=-800;scene.add(ridge)
+}
+
 const position=(s,u=0,z=0)=>vec(x(s)+u*road(s),y(s)+z,-s);
 function ribbon(a,b,c,ya,yb,step=1){
  const pts=[],uv=[],idx=[];
@@ -150,7 +169,10 @@ const field=tex(512,256,c=>{
  }
 });
 const grassMat=new T.MeshLambertMaterial({map:field,side:T.DoubleSide,alphaTest:.4,emissive:0x372309});
-const bark=new T.MeshLambertMaterial({color:0x473425});
+const bark=new T.MeshLambertMaterial({color:0x674637,map:tex(128,256,(c,w,h)=>{
+ c.fillStyle='#b39986';c.fillRect(0,0,w,h);
+ for(let i=0;i<1000;i++){let a=sin(i*935)*62+64,y=128+sin(i*11.23)*125;c.fillStyle=i%3?'#180b0866':'#f7deb287';c.fillRect(a,y,.7+(i%4),7+i%47)}
+})});
 function oak(s,u,h){
  let p=position(s,u,-.61);
  let sway=rng()*1.4-.7,b=p.clone().add(vec(sway,h*.32,.32));
@@ -164,7 +186,7 @@ function oak(s,u,h){
    let ang=a+i*.68;
    let q=t.clone().add(vec(cos(ang)*r*.65,h*(.13+rng()*.16),sin(ang)*r*.66));
    bar(t,q,.059,bark);
-   let size=h*(.49+.26*rng());
+   let size=h*(.46+.31*rng());
    for(let n=0;n<2;n++)put(plane,leafMat[(i+j)%3],q.clone().add(vec(0,size*.29,0)),size,size*.93,1,rng()*.81-.5,ang+n*1.57,1.45*(rng()-.5))
   }
  }
@@ -418,10 +440,10 @@ const finalPass=new T.ShaderMaterial({
  }
  float glow=exp(-length(cone*vec2(dimensions.x/dimensions.y,1.))*3.65);
  c+=glow*(halo*vec3(1.,.86,.62)+vec3(.094,.066,.028));
- c*=1.19;
+ c*=1.14;
  c=c*(1.08-.47*dot(v,v));
  c=mix(vec3(dot(c,vec3(.24,.63,.13))),c,.94);
- c=pow(max(c,vec3(.0)),vec3(1.04,1.047,1.045));
+ c=pow(max(c,vec3(.0)),vec3(1.04,1.054,1.084));
  c=c*(1.0+.07*c)/(.96+.15*c);
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
@@ -433,7 +455,7 @@ function expose(width,height,i,p,menu){
  if(film.width!==w||film.height!==h)film.setSize(w,h);
  const sunUV=orb.position.clone().project(cam);
  uniforms.light.value.set(sunUV.x*.5+.5,sunUV.y*.5+.5);uniforms.dimensions.value.set(w,h);
- uniforms.strength.value=canBlur&&!menu?cap((p.v-10)*.002,0,.042):0;
+ uniforms.strength.value=canBlur&&!menu?cap((p.v-10)*.0024,0,.05):0;
  renderer.setRenderTarget(film);renderer.render(scene,cam);
  renderer.setRenderTarget(null);renderer.setViewport(width*i,0,width,height);renderer.setScissor(width*i,0,width,height);renderer.render(grade,screenCam)
 }
@@ -442,10 +464,10 @@ function view(p,i,width,height,menu){
  for(let chunk of scenery){let dz=chunk.userData.station-p.s;chunk.visible=dz<(chunk.material===grassMat?128:374)&&dz>-80}
  const s=p.s,k=atan(slope(s)),v=p.v;
  let pos=position(s,p.u,.93),dir=vec(sin(k),-.102,-cos(k));
- const back=menu?3.27:3.57+v*.012+p.slide*.25;
+ const wide=width/height>1.28;const back=menu?3.27:(wide?3.29:3.57)+v*.012+p.slide*.25;
  cam.position.copy(pos).addScaledVector(dir,-back);
- cam.position.y+=menu?.52:.69+p.slide*.2;cam.position.x+=menu?-1.45:-p.du*.079;
- let aim=position(s+9,p.u*.91,.26+p.tuck*.17-p.slide*.27);
+ cam.position.y+=menu?.52:(wide?.51:.69)+p.slide*.23;cam.position.x+=menu?-1.45:-p.du*.079+(wide?.48:0);
+ let aim=position(s+9,p.u*.91,.26+p.tuck*.17-p.slide*.27);if(wide&&!menu){aim.x+=.65;aim.y-=.18}
  if(menu){aim.copy(pos);aim.x-=1.28;aim.y+=.032}
  cam.aspect=width/height;cam.fov=menu?48:min(71,48+v*.33+(cam.aspect<.86?4:0));cam.updateProjectionMatrix();
  cam.lookAt(aim);cam.rotateZ(-.057*p.steer);
@@ -486,12 +508,12 @@ function panel(i){
 }
 function info(ui,p){
  let other=g.p[1-p.i],diff=p.s-other.s;
- ui.name.textContent=label(p.i)+'  /  '+(abs(diff)<.5?'EVEN':diff>0?'+'+Math.round(diff)+' m':Math.round(diff)+' m');
+ ui.name.textContent=(peer?'YOU · ':'')+label(p.i)+'  /  '+(abs(diff)<.5?'EVEN':diff>0?'+'+Math.round(diff)+' m':Math.round(diff)+' m');
  ui.speed.textContent=Math.round(p.v*2.237);
  ui.kick.textContent=p.kcd?'KICK '+p.kcd.toFixed(1):abs(diff)<2.25&&abs(p.u-other.u)<2.55?'IN REACH  /  KICK':'KICK READY';
  ui.guard.textContent=p.guard?'GUARD UP':p.cool?'GUARD  '+p.cool.toFixed(1):'GUARD READY';
  ui.bar.style.transform='scaleX('+(p.guard?p.guard/1.12:1-p.cool/[4,5.5,6.5][g.level])+')';
- ui.call.textContent=p.ttl?p.msg:p.draft?'SLIPSTREAM':p.slide>.5?'POWERSLIDE':'';
+ ui.call.textContent=g.t<.55?'':p.ttl?p.msg:p.draft?'SLIPSTREAM':p.slide>.5?'POWERSLIDE':'';
  ui.veil.style.opacity=p.flash;
  for(let r of g.p)ui.track[r.i].style.left=min(99.5,100*r.s/distance)+'%';
  let c=ui.map;c.clearRect(0,0,180,260);c.beginPath();
@@ -512,6 +534,7 @@ function info(ui,p){
  if(abs(diff)<120)dot(line(other.s,other.u),other.i?'#ff6943':'#4effdf',8);dot(line(p.s,p.u),'white',9)
 }
 function dialog(tag,title,desc,choices){
+ $('roomcode').hidden=true;$('heading').className='';
  $('dialog').hidden=false;$('label').textContent=tag;$('heading').textContent=title;$('copy').textContent=desc;
  $('buttons').replaceChildren();choices.forEach(([s,fn],i)=>{let b=document.createElement('button');b.textContent=s;b.onclick=fn;if(!i)b.className='main';$('buttons').append(b)})
 }
@@ -524,6 +547,7 @@ function hud(){
  if(inactive())$('go').textContent=''
 }
 function menu(){
+ teardown();
  if(id){post('leave').catch(()=>{});id=''}
  stream?.close();stream=null;mode='menu';playing=online=paused=want=false;g=Coast.init(level);$('dialog').hidden=true;held.clear();hud()
 }
@@ -531,21 +555,22 @@ function setup(){
  audio();held.clear();edge=[0,0];touch=0;mask=[0,0];playing=true;paused=want=hiddenHud=false;acc=0;last=performance.now();
  $('hud').replaceChildren();panels=mode==='local'?[panel(0),panel(1)]:[panel(me)];$('dialog').hidden=true;hud()
 }
-function local(){mode='local';g=Coast.init(level);setup()}
+function local(){me=0;mode='local';g=Coast.init(level);setup()}
 $('local').onclick=local;
 $('help').onclick=()=>{
- dialog('Rider guide','CARVE','Roll downhill automatically. Tuck for speed, steer against the pull of corners and slide early to brake. Follow close behind for a slipstream. Skim a hazard for extra speed or guard one hit for 1.1 seconds. Kick when side by side. A guard reflects a kick onto the attacker. Easy has fewer hazards, Intermediate has the full course, and Hard has faster acceleration, stronger drift and a longer guard cooldown. Esc pauses, M mutes and H hides the HUD.',[['Split screen',local],['Back',menu]]);hud()
+ dialog('Rider guide','CARVE','In a room, use arrows or WASD, F to guard and G to kick. Offline, the other rider uses the arrows, slash to guard and period to kick. Tuck for speed, steer against the pull of corners and slide early to brake. Follow close behind for a slipstream. Skim a hazard for extra speed or guard one hit for 1.1 seconds. Kick when side by side. A guard reflects a kick onto the attacker. Easy has fewer hazards, Intermediate has the full course, and Hard has faster acceleration, stronger drift and a longer guard cooldown. Esc pauses, M mutes and H hides the HUD.',[['Back',menu]]);hud()
 }
 function results(){
  let title=g.win===2?'PHOTO TIE':label(g.win)+' WINS';
  const stats=g.p.map(p=>label(p.i)+' • '+p.kicks+' kicks, '+p.pass+' passes, '+p.blocks+' blocks').join('    /    ');
- dialog('Finish  /  '+g.t.toFixed(2)+' s',title,stats,[[want?'Waiting for rival':'Rematch',()=>{if(mode==='local')local();else if(!want){want=true;post('again');results()}}],['Exit',menu]]);hud()
+ if(peer&&g.win!==2)title=g.win===me?'YOU WIN':'RIVAL WINS';
+ dialog('Finish  /  '+g.t.toFixed(2)+' s',title,stats,[[want?'Waiting for rival':'Rematch',()=>{if(mode==='local')local();else vote()}],['Exit',menu]]);hud()
 }
 function pauseUI(f){
  paused=f;held.clear();touch=0;inputs();if(f)dialog('Cape Relay','PAUSED','Both riders are stopped. Resume when you’re ready.',[['Resume',pause],['Exit race',menu]]);
  else $('dialog').hidden=true;hud()
 }
-function pause(){if(!playing||g.win>=0)return;if(mode==='net')post('pause');else pauseUI(!paused)}
+function pause(){if(!playing||g.win>=0)return;if(peer){if(me)transmit({type:'pause',value:!paused,round});else{pauseUI(!paused);syncRoom()}}else if(mode==='net')post('pause');else pauseUI(!paused)}
 $('tools').onclick=pause;
 function post(path,extra=''){return fetch('/'+path+'?id='+id+extra,{method:'POST',keepalive:true}).then(async r=>{let value=await r.json();if(!r.ok)throw Error(value.error||'Race unavailable');return value})}
 function waiting(){
@@ -569,17 +594,18 @@ $('join').onclick=async()=>{
   stream.onerror=()=>{menu();dialog('Wi-Fi','LINK LOST','Reconnect on the same Wi-Fi network, then join the race again.',[['Back',menu]]);hud()}
  }catch(e){dialog('Wi-Fi','NO SEAT',e.message,[['Back',menu]]);hud()}finally{$('join').disabled=false}
 };
-function send(){if(mode==='net'&&id&&playing)post('key','&seq='+(++seq)+'&k='+mask[0]).catch(()=>{})}
+function send(){if(peer){if(me&&playing)transmit({type:'keys',k:mask[0],round});return}if(mode==='net'&&id&&playing)post('key','&seq='+(++seq)+'&k='+mask[0]).catch(()=>{})}
 function inputs(){
  const bits=map=>map.reduce((v,[s,k])=>held.has(s)?v|k:v,0);
  let a=bits([['KeyA',1],['KeyD',2],['KeyW',4],['KeyS',8],['KeyF',16],['ShiftLeft',16],['KeyG',32]]),
  b=bits([['ArrowLeft',1],['ArrowRight',2],['ArrowUp',4],['ArrowDown',8],['Space',8],['Slash',16],['ShiftRight',16],['Enter',16],['Period',32],['Numpad0',32]]);
- if(mode==='local'){edge[0]|=(a&~mask[0])&48;edge[1]|=(b&~mask[1])&48}
+ if(mode==='local'||(peer&&!me)){edge[0]|=(a&~mask[0])&48;if(peer)edge[0]|=(b&~mask[0])&48;else edge[1]|=(b&~mask[1])&48}
  mask=mode==='net'?[a|b|touch,0]:[a,b];send()
 }
 setInterval(send,330);
-window.addEventListener('pagehide',()=>{if(id)post('leave').catch(()=>{})});
+window.addEventListener('pagehide',()=>{teardown();if(id)post('leave').catch(()=>{})});
 addEventListener('keydown',e=>{
+ if(e.target===roomField&&e.code!=='Escape')return;
  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.code==='KeyM')soundOn=!soundOn;
  if(e.code==='Escape'){if(playing)pause();else menu();return}
@@ -590,14 +616,129 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{held.delete(e.code);inputs()});
 addEventListener('blur',()=>{held.clear();touch=0;inputs();if(mode==='local'&&!inactive())pause()});
 for(let b of document.querySelectorAll('[data-bit]')){
- b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);touch|=Number(b.dataset.bit);inputs()};
- b.onlostpointercapture=()=>{touch&=~Number(b.dataset.bit);inputs()}
+ b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);b.classList.add('active');touch|=Number(b.dataset.bit);inputs()};
+ b.onlostpointercapture=()=>{b.classList.remove('active');touch&=~Number(b.dataset.bit);inputs()}
 }
+let peer=null,channel=null,code='',roomTimer=0,remoteMask=0,remoteEdge=0,remoteWants=false,remoteTime=0,round=0,nextFrame=0,remoteFrame=0,viewState=null;
+const levels=['Easy','Intermediate','Hard'],roomPrefix='kickcoast-duel-v3-';
+const roomField=$('roomcode');
+function freshCode(){return Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')}
+function teardown(){
+ const old=peer;peer=null;channel=null;code='';viewState=null;clearTimeout(roomTimer);old?.destroy();
+ if(location.hash.startsWith('#room='))history.replaceState(null,'',location.pathname+location.search)
+}
+function roomError(text){
+ const retry=me?enterRoom:()=>openRoom('');
+ menu();dialog('Online 1v1','NO LINK',text,[['Try again',retry],['Back',menu]]);hud()
+}
+function enterRoom(initial=''){
+ dialog('Online 1v1','JOIN ROOM','Enter the six characters shown on the other screen.',[['Join race',joinCode],['Back',menu]]);
+ hud();roomField.hidden=false;roomField.value=typeof initial==='string'?initial:'';roomField.focus()
+}
+function joinCode(){
+ const v=roomField.value.trim().toUpperCase();
+ if(!/^[A-Z2-9]{6}$/.test(v)){$('copy').textContent='Use the six letters or numbers from the host.';roomField.focus();return}
+ openRoom(v)
+}
+roomField.oninput=()=>roomField.value=roomField.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+roomField.onkeydown=e=>{if(e.code==='Enter'){e.stopPropagation();joinCode()}};
+$('enter').onclick=()=>enterRoom();$('create').onclick=()=>openRoom('');
+function shareRoom(){
+ const v=location.protocol==='file:'?code:location.origin+location.pathname+location.search+'#room='+code;
+ navigator.clipboard?.writeText(v).then(()=>{if(!playing)$('copy').textContent='Copied. Send it to one friend and keep this tab open.'}).catch(()=>{$('copy').textContent='Share the code above with the other player.'})
+}
+function lobby(){
+ dialog(levels[level]+'   /   Room code',code,'Waiting for a rival. Open this game on another device, choose Join with code and enter the code above.',[[location.protocol==='file:'?'Copy code':'Copy invite link',shareRoom],['Cancel',menu]]);
+ $('heading').className='code';hud()
+}
+function openRoom(join,attempt=0){
+ teardown();audio();me=join?1:0;mode='net';playing=false;round=0;code=join||freshCode();
+ dialog('Online 1v1',join?'JOINING':'CONNECTING',join?'Looking for room '+code+'…':'Creating your room…',[['Cancel',menu]]);hud();
+ if(typeof Peer!=='function'||!window.RTCPeerConnection){roomError('Online play needs WebRTC. Try a current browser with an internet connection.');return}
+ const current=peer=new Peer(join?undefined:roomPrefix+code,{debug:0});
+ function fail(text){if(peer===current)roomError(text)}
+ roomTimer=setTimeout(()=>fail('Connection timed out. Check the code and try a different network.'),23000);
+ current.on('open',()=>{
+  if(peer!==current)return;
+  if(!join){clearTimeout(roomTimer);lobby();return}
+  bind(current.connect(roomPrefix+code,{reliable:true,serialization:'json'}))
+ });
+ current.on('connection',c=>{
+  if(!join&&peer===current&&!channel){bind(c);return}
+  c.on('open',()=>{c.send({type:'full'});setTimeout(()=>c.close(),350)})
+ });
+ current.on('error',err=>{
+  if(peer!==current||channel?.open)return;
+  if(err.type==='unavailable-id'&&!join&&attempt<3){openRoom('',attempt+1);return}
+  fail(err.type==='peer-unavailable'?'No open room has that code. Check it with your friend.':'Could not reach the room service. Check your connection or try another network.')
+ });
+ current.on('disconnected',()=>{if(!channel?.open)fail('The room is offline. Create a new room to reconnect.')});
+ function bind(c){
+  channel=c;remoteTime=performance.now();
+  c.on('open',()=>{
+   if(peer!==current||channel!==c){c.close();return}
+   clearTimeout(roomTimer);remoteTime=performance.now();
+   if(!me)startRound();
+  });
+  c.on('data',packet=>{if(peer===current&&c===channel)receive(packet)});
+  c.on('close',()=>fail('Your rival left the room. Start a new room to race again.'));
+  c.on('error',()=>fail('Could not connect both riders. Some networks block direct play.'));
+  if(!join)roomTimer=setTimeout(()=>fail('Your rival could not connect. Try a different network.'),20500)
+ }
+}
+function transmit(packet){if(channel?.open)channel.send(packet)}
+function startRound(){
+ round++;remoteMask=remoteEdge=remoteFrame=0;remoteWants=false;nextFrame=0;
+ g=Coast.init(level);viewState=null;setup();syncRoom()
+}
+function syncRoom(){
+ if(!peer||me||!playing||!channel?.open)return;
+ if(channel.dataChannel?.bufferedAmount>16384&&!paused&&g.win<0)return;
+ transmit({type:'state',g,paused,round})
+}
+function receive(data){
+ if(!data||typeof data!=='object')return;
+ remoteTime=performance.now();
+ if(data.type==='full'){roomError('Two riders are already in this room. Create another room.');return}
+ if(!me){
+  if(data.round!==round)return;
+  if(data.type==='keys'&&Number.isInteger(data.k)&&!inactive()){
+   remoteEdge|=(data.k&~remoteMask)&48;remoteMask=data.k&63
+  }else if(data.type==='pause'&&g.win<0){pauseUI(!!data.value);syncRoom()}
+  else if(data.type==='again'&&g.win>=0){remoteWants=true;if(want)startRound()}
+  return
+ }
+ const world=data.g;
+ if(data.type!=='state'||!world||!Array.isArray(world.p)||world.p.length!==2||!Number.isFinite(world.t)||![0,1,2].includes(world.level)||![-1,0,1,2].includes(world.win))return;
+ if(world.p.some((p,i)=>!p||p.i!==i||typeof p.msg!=='string'||p.msg.length>64||!['s','u','du','v','steer','slide','tuck','guard','cool','stun','flash','pass','blocks','kicks','kick','leg','kcd','ttl'].every(k=>Number.isFinite(p[k])&&abs(p[k])<10000)))return;
+ const fresh=round!==data.round,done=g.win>=0;
+ g=world;remoteFrame=performance.now();
+ if(fresh){round=data.round;viewState=null;setup()}
+ if(paused!==data.paused)pauseUI(data.paused);
+ if(g.win>=0&&(fresh||!done))results()
+}
+function vote(){
+ if(want)return;want=true;
+ if(!peer)post('again');
+ else if(me)transmit({type:'again',round});
+ else if(remoteWants){startRound();return}
+ results()
+}
+setInterval(()=>{
+ if(!peer||!channel?.open||!playing)return;
+ if(performance.now()-remoteTime>15000){roomError('The connection stopped. Reopen the game on both devices.');return}
+ if(!me)syncRoom();else send()
+},800);
+const invite=location.hash.match(/^#room=([A-Z2-9]{6})$/);
+if(invite)setTimeout(()=>enterRoom(invite[1]),0);
+
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&peer&&!inactive())pause()});
 let prev=4,crash=0;
 function frame(now){
  let dt=min(.1,max(0,(now-last)/1000));last=now;clock+=dt;
- if(mode==='local'&&!inactive()){
-  acc+=dt;while(acc>=Coast.step){Coast.tick(g,[mask[0]|edge[0],mask[1]|edge[1]]);edge=[0,0];acc-=Coast.step}
+ if((mode==='local'||peer&&!me)&&!inactive()){
+  acc+=dt;while(acc>=Coast.step){Coast.tick(g,[mask[0]|edge[0],peer?remoteMask|remoteEdge:mask[1]|edge[1]]);edge=[0,0];remoteEdge=0;acc-=Coast.step}
+  if(peer&&(now>=nextFrame||g.win>=0)){syncRoom();nextFrame=now+32}
   if(g.win>=0)results()
  }
  let preview=mode==='menu'||!playing;
@@ -615,10 +756,21 @@ function frame(now){
  ocean.material.uniforms.time.value=clock;
  cars.forEach(({h,o})=>{o.visible=Coast.enabled(h,g.level);let s=Coast.at(h,g.t);o.position.copy(position(s,h.u,.027));o.rotation.order='YXZ';o.rotation.set(-.1,-atan(slope(s)),0)});
  easyHide.visible=g.level!==0;
- riders.forEach((fn,i)=>fn(g.p[i]));
+ let drawn=g.p;
+ if(peer&&me&&!inactive()){
+  if(!viewState)viewState=g.p.map(r=>({...r}));
+  const advance=cap((now-remoteFrame)/1000,0,.095),mix=1-exp(-dt*22);
+  drawn=g.p.map((r,i)=>{
+   let old=viewState[i],q={...r};
+   if(g.t>0){q.s=old.s+(r.s+r.v/road(r.s)*advance-old.s)*mix;q.u=old.u+(r.u+r.du*advance-old.u)*mix}
+   return q
+  });
+  viewState=drawn
+ }
+ riders.forEach((fn,i)=>fn(drawn[i]));
  let count=preview||mode==='net'?1:2;
  for(let i=0;i<count;i++){
-  let p=g.p[preview?0:mode==='local'?i:me];
+  let p=drawn[preview?0:mode==='local'?i:me];
   view(p,i,innerWidth/count,innerHeight,preview);
   if(!preview&&!hiddenHud)info(panels[i],p)
  }

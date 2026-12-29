@@ -54,17 +54,24 @@ button:hover,button:focus-visible{border-color:white;filter:brightness(1.16)}
 @media(max-width:690px){.keylist{font-size:11px;gap:4px 7px}#menu{width:100%}#menu button,#levels button{font-size:11px;padding:9px}#hint{letter-spacing:0}#title{background:linear-gradient(0deg,#081b27f5,transparent 94%)}.name{font-size:10px}.warning{font-size:10px}#pad button{font-size:12px;padding:9px 7px}.guard small{font-size:10px}}
 @media(max-width:470px){#title p{font-size:15px}.row{gap:5px}.keylist{font-size:12px;gap:7px 9px}}
 @media(min-width:761px){.hint{font-size:clamp(11px,.95vw,15px);white-space:pre-wrap}.name{font-size:14px}.speed small{font-size:14px}}
-</style></head><body>
+#guide{font-size:14px;font-weight:bold;line-height:1.5}#local{margin:14px 0 0;padding:6px 0;background:none;font-size:12px;letter-spacing:.045em;border:none;text-decoration:underline;text-underline-offset:4px;color:#fff9df}#roomcode{font:800 32px monospace;letter-spacing:.15em;text-align:center;width:10em;max-width:90vw;padding:12px 16px;border:2px solid var(--lime);border-radius:6px;text-transform:uppercase;background:#102531d9;color:white;user-select:text}#heading.code{letter-spacing:.08em;font-family:monospace;user-select:text}#dialog{overflow:auto}#dialog>div{margin:auto}#dialog p{max-width:min(470px,90vw)}.net .speed{font-size:clamp(40px,5vw,72px)}#tools{letter-spacing:.03em}
+@media(max-height:560px){#guide{font-size:12px}#local{margin:0}#dialog h2{margin:8px 0;font-size:36px}#dialog p{font-size:14px;margin:10px auto}#roomcode{font-size:24px}#dialog button{padding:10px}}
+@media(pointer:coarse){#guide{display:none}#menu .row{gap:6px}.net #pad{gap:5px}.net #pad>div{display:flex;gap:6px}#pad button{min-height:50px;min-width:48px;font-weight:800}#pad button.active{background:#d7ff62;color:black}#dialog{touch-action:pan-y}#dialog *{touch-action:pan-y}}
+@media(max-width:440px){#pad button{padding:8px 5px;font-size:10px;min-width:36px}#menu button{font-size:11px;padding:9px}#hint{font-size:10px}}
+@media(pointer:coarse) and (orientation:portrait){#menu .row{flex-wrap:wrap}#hint{bottom:3vh}.net .hint{display:none}}
+.net .hint{font-size:12px;word-spacing:.12em;color:#fff}#copy{line-height:1.46}#dialog #heading.code{font-style:normal}
+.net #go{top:29%;font-size:12vh}.net .call{top:28%}.net .warning{top:16%}@media(max-height:520px){.net .warning{top:18%}.net .call{top:30%}}</style></head><body>
 <canvas id="scene"></canvas>
 <section id="title"><div id="menu">
 <div class="micro">Cape Relay &nbsp; / &nbsp; Downhill 1v1</div>
 <h1>KICK<span>COAST</span></h1>
-<p>Beat your rival to the bottom. Draft for speed, land a side kick or time a guard to send it back.</p>
+<p>First to the coast wins. Create a room and share the code with one rival. Each rider gets a full screen.</p>
 <div id="levels" role="group" aria-label="Difficulty"><button data-level="0">Easy</button><button data-level="1" aria-pressed="true">Intermediate</button><button data-level="2">Hard</button></div>
-<div class="row"><button id="local" class="main">Race split-screen</button><button id="join" hidden>Wi-Fi race</button><button id="help">How to ride</button></div>
-<div class="keylist"><b>01</b><strong>A D</strong><span>W tuck · S slide</span><strong>F guard · G kick</strong><b>02</b><strong>← →</strong><span>↑ tuck · ↓ slide</span><strong>/ guard · . kick</strong></div>
-</div><div id="hint">Desktop · Two players · One keyboard · WebGL</div></section>
+<div class="row"><button id="create" class="main">Create room</button><button id="enter">Join with code</button><button id="join" hidden>Wi-Fi race</button><button id="help">How to ride</button></div>
+<div id="guide">A / D or arrows to steer &nbsp; · &nbsp; W tuck &nbsp; · &nbsp; S slide &nbsp; · &nbsp; F guard &nbsp; · &nbsp; G kick</div>
+<button id="local">Offline split-screen</button>
+</div><div id="hint">2 riders · Desktop or landscape phone · WebGL</div></section>
 <section id="hud" hidden></section><div id="go"></div><button id="tools" hidden>Pause</button>
 <div id="pad" hidden><div><button data-bit="1">◀</button> <button data-bit="2">▶</button></div><div><button data-bit="8">Slide</button> <button data-bit="4">Tuck</button> <button data-bit="16">Guard</button> <button data-bit="32">Kick</button></div></div>
-<section id="dialog" hidden><div><div id="label"></div><h2 id="heading"></h2><p id="copy"></p><div class="row" id="buttons"></div></div></section>
-<script src="three.min.js"></script><script src="rules.js"></script><script src="game.js?v=2"></script></body></html>
+<section id="dialog" hidden><div><div id="label"></div><h2 id="heading"></h2><input id="roomcode" aria-label="Room code" maxlength="6" inputmode="text" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="ABC123" hidden><p id="copy" aria-live="polite"></p><div class="row" id="buttons"></div></div></section>
+<script src="three.min.js"></script><script src="rules.js"></script><script src="peerjs.min.js"></script><script src="game.js?v=3"></script></body></html>
